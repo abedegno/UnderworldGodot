@@ -18,6 +18,7 @@ namespace Underworld
 
         /// <summary>The critter page files' number (CRnnPAGE, in octal there), from the assoc file.</summary>
         public int FileID;
+        public int Uw2Palette { get; private set; }
 
         /// <summary>The 32 main palette indices of this creature type's aux palette: the art's pixels
         /// are indices into it. Read for UW1 only.</summary>
@@ -74,6 +75,8 @@ namespace Underworld
         /// <param name="cran"></param>
         public CritterArt(int critter_id, Palette paletteToUse, int palno, byte[] PGMP, byte[] cran)
         {
+            FileID = critter_id;
+            Uw2Palette = palno;
             int ExtractPageNo = 0;
             string critterIDO = DecimalToOct(critter_id.ToString());
             int spriteIndex = 0;

@@ -22,6 +22,36 @@ namespace Underworld
 
         /// <summary>The creature's 3D model when enhancements.crittermodels draws it (crittermodel.cs), else null.</summary>
         public CritterModel.Instance model;
+        private Node3D voidVisual;
+
+        private void UpdateVoidVisual(CritterArt art, int sequence)
+        {
+            if (sprite == null) { return; }
+            var settings = uwsettings.instance;
+            var mode = settings?.enhancements.crittermodels;
+            if (art.FileID != 31 || (mode != "model" && mode != "voxel") ||
+                string.IsNullOrEmpty(settings?.modelpath) || uwobject.npc_goal != 11)
+            {
+                if (voidVisual != null)
+                {
+                    voidVisual.Hide();
+                    voidVisual.QueueFree();
+                    voidVisual = null;
+                    sprite.Visible = true;
+                }
+                return;
+            }
+            if (voidVisual == null)
+            {
+                var script = GD.Load<GDScript>("res://src/npc/void_fx.gd");
+                if (script == null) { return; }
+                voidVisual = script.New().As<Node3D>();
+                sprite.GetParent().AddChild(voidVisual);
+            }
+            var path = System.IO.Path.Combine(settings.modelpath, "uw2", "CR37");
+            sprite.Visible = !voidVisual.Call("bind_game", art.FileID, (int)uwobject.item_id,
+                art.Uw2Palette, (int)uwobject.npc_goal, sequence, mode, path, (int)uwobject.index).AsBool();
+        }
         // public uwMeshInstance3D sprite_xfer;
         // public uwMeshInstance3D sprite_objectinfo;
 
@@ -157,6 +187,7 @@ namespace Underworld
 
                 uwobject.AnimationFrame = (byte)ApplyCritterAnimation(obj: uwobject, animationNo: animationNo, frameNo: frameNo, animname: CritterArt.GetAnimName(0, 0), crit: crit);
             }
+            UpdateVoidVisual(crit, animationNo);
             if (ObjectCreator.printlabels)
             {
                 if (myLabel != null)
