@@ -22,6 +22,51 @@ namespace Underworld
 
         /// <summary>The creature's 3D model when enhancements.crittermodels draws it (crittermodel.cs), else null.</summary>
         public CritterModel.Instance model;
+        private Node3D fighterVisual;
+        private void UpdateFighter(CritterArt art, int sequence)
+        {
+            if (sprite == null) return;
+            var settings = uwsettings.instance;
+            var mode = settings?.enhancements.crittermodels;
+            // FileID is decimal. CR30 is octal and shared with other named fighters.
+            bool supported = (uwobject.item_id, art.Uw2Palette, uwobject.npc_whoami) switch
+            {
+                (121, 0, 133) => playerdat.dungeon_level == 1, // Geoffrey
+                (121, 0, 103) => playerdat.dungeon_level == 57, // Jospur
+                (108, 2, 49) => playerdat.dungeon_level == 17, // Relk
+                (121, 0, 41) => playerdat.dungeon_level == 17, // Lobar
+                (110, 1, 132) => true, // Dupre
+                (110, 1, 99) => playerdat.dungeon_level == 57, // Dorstag
+                (110, 1, 134) => playerdat.dungeon_level == 1, // Iolo
+                (110, 1, 84) => playerdat.dungeon_level == 69, // Ethereal Iolo
+                _ => false
+            };
+            if (_RES != GAME_UW2 || !supported || art.FileID != 24 ||
+                uwobject.npc_goal == (byte)npc_goals.npc_goal_petrified ||
+                (mode != "model" && mode != "voxel") || string.IsNullOrEmpty(settings?.modelpath))
+            {
+                if (fighterVisual != null)
+                {
+                    fighterVisual.Hide();
+                    fighterVisual.QueueFree();
+                    fighterVisual = null;
+                    sprite.Visible = true;
+                }
+                return;
+            }
+            if (fighterVisual == null)
+            {
+                var script = GD.Load<GDScript>("res://src/npc/dupre.gd");
+                if (script == null) return;
+                fighterVisual = script.New().As<Node3D>();
+                sprite.GetParent().AddChild(fighterVisual);
+            }
+            string path = System.IO.Path.Combine(settings.modelpath, "uw2", "CR30", uwobject.npc_whoami.ToString());
+            sprite.Visible = !fighterVisual.Call("show_frame", mode, path, (int)uwobject.index,
+                sequence, (int)uwobject.AnimationFrame, CritterModel.Turn(uwobject),
+                ArtLoader.NPCSpriteScale * 69f).AsBool();
+        }
+
         private Node3D voidVisual;
 
         private void UpdateVoidVisual(CritterArt art, int sequence)
@@ -187,6 +232,7 @@ namespace Underworld
 
                 uwobject.AnimationFrame = (byte)ApplyCritterAnimation(obj: uwobject, animationNo: animationNo, frameNo: frameNo, animname: CritterArt.GetAnimName(0, 0), crit: crit);
             }
+            UpdateFighter(crit, animationNo);
             UpdateVoidVisual(crit, animationNo);
             if (ObjectCreator.printlabels)
             {
