@@ -41,7 +41,14 @@ namespace Underworld
                 (110, 1, 84) => playerdat.dungeon_level == 69, // Ethereal Iolo
                 _ => false
             };
-            if (_RES != GAME_UW2 || !supported || art.FileID != 24 ||
+            // Shared identities also occur on other bodies. Limit these to known CR30 placements.
+            string shared = (uwobject.item_id, art.Uw2Palette, uwobject.npc_whoami, playerdat.dungeon_level) switch
+            {
+                (108, 2, 40 or 60, 17) or (108, 2, 75, 18) => "orange",
+                (121, 0, 129, 1) or (121, 0, 0 or 102 or 106, 57) => "green",
+                _ => null
+            };
+            if (_RES != GAME_UW2 || !(supported || shared != null) || art.FileID != 24 ||
                 uwobject.npc_goal == (byte)npc_goals.npc_goal_petrified ||
                 (mode != "model" && mode != "voxel") || string.IsNullOrEmpty(settings?.modelpath))
             {
@@ -61,7 +68,7 @@ namespace Underworld
                 fighterVisual = script.New().As<Node3D>();
                 sprite.GetParent().AddChild(fighterVisual);
             }
-            string path = System.IO.Path.Combine(settings.modelpath, "uw2", "CR30", uwobject.npc_whoami.ToString());
+            string path = System.IO.Path.Combine(settings.modelpath, "uw2", "CR30", shared ?? uwobject.npc_whoami.ToString());
             sprite.Visible = !fighterVisual.Call("show_frame", mode, path, (int)uwobject.index,
                 sequence, (int)uwobject.AnimationFrame, CritterModel.Turn(uwobject),
                 ArtLoader.NPCSpriteScale * 69f).AsBool();

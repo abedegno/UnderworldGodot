@@ -274,6 +274,7 @@ public partial class ScenarioRunner : Node
         (() => new DorstagModels(), false),
         (() => new JospurModels(), false),
         (() => new GeoffreyModels(), false),
+        (() => new SharedFighterModels(), false),
         (() => new RelkModels(), false),
         (() => new LobarModels(), false),
         (() => new ItemModels(), true),

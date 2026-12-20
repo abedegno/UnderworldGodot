@@ -93,7 +93,11 @@ public abstract class Cr30FighterModels : Scenario
                     foreach (var guard in guards)
                     {
                         npc.RedrawAnimation(guard);
-                        if (!((npc)guard.instance).sprite.Visible) problem ??= $"Guard {guard.index} lost its sprite";
+                        var sibling = (npc)guard.instance;
+                        var model = sibling.sprite.GetParent().GetChildren().OfType<Node3D>()
+                            .FirstOrDefault(n => n.HasMethod("show_frame") && n.Visible);
+                        if (!sibling.sprite.Visible && (model == null || !model.Get("binding").AsGodotArray()[1].AsString().EndsWith("/orange")))
+                            problem ??= $"Guard {guard.index} used a named model";
                     }
                     c.Note($"{mode} checked {guards.Length} shared guards");
                 }
