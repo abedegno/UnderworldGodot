@@ -23,12 +23,74 @@ namespace Underworld
         /// <summary>The creature's 3D model when enhancements.crittermodels draws it (crittermodel.cs), else null.</summary>
         public CritterModel.Instance model;
         private Node3D fighterVisual;
-        private void UpdateFighter(CritterArt art, int sequence)
+        private void UpdateFighter(CritterArt art, int sequence, int facing)
         {
             if (sprite == null) return;
             var settings = uwsettings.instance;
             var mode = settings?.enhancements.crittermodels;
-            // FileID is decimal. CR30 is octal and shared with other named fighters.
+            // DOS body numbers are octal. Match only known placements on shared bodies.
+            string namedBody = (art.FileID, uwobject.item_id, art.Uw2Palette, uwobject.npc_whoami, playerdat.dungeon_level) switch
+            {
+                (30, 107, 0, 29, 52) when uwobject.index == 252 => "CR36", // Lethe
+                (5, 106, 1, 30, 52) when uwobject.index == 255 => "CR05", // Morphius
+                (16, 92, 0, 4, 14) when uwobject.index == 255 => "CR20", // Garg
+                (16, 92, 0, 101, 59) when uwobject.index == 255 => "CR20", // Blog
+                (16, 92, 0, 85, 65) when uwobject.index == 248 => "CR20", // Ethereal Blog
+                (16, 92, 0, 86, 69) when uwobject.index == 242 => "CR20", // Rawstag
+                (18, 97, 1, 74, 25) when uwobject.index == 230 => "CR22", // Sentinel 868
+                (6, 73, 0, _, _) => "CR06",
+                (7, 74, 0, _, _) => "CR07",
+                (0, 64, 0, 0, _) or (0, 78, 1, 0, _) or (0, 80, 2, 0, _) => "CR00",
+                (2, 67, 0, 0, _) or (2, 68, 1, 0, _) => "CR02",
+                (1, 65, 0, 0, _) or (1, 66, 1, 0, _) => "CR01",
+                (4, 75, 0, _, _) or (4, 71, 1, _, _) => "CR04",
+                (13, 84, 0, _, _) => "CR15",
+                (10, 81, 0, _, _) or (10, 87, 1, _, _) => "CR12",
+                (27, 113, 0, 44, 17) when uwobject.index == 251 => "CR33", // Mystell
+                (27, 113, 0, 82, 68) when uwobject.index == 250 => "CR33", // Ethereal Mystell
+                (27, 113, 0, 42, 17) when uwobject.index == 254 => "CR33", // Kintara
+                (27, 126, 1, 137, 1) when uwobject.index == 245 => "CR33", // Nanna
+                (27, 113, 0, 138, 1) when uwobject.index == 216 => "CR33", // Nell
+                (26, 114, 1, 72, 26) when uwobject.index == 252 => "CR32", // Mokpo
+                (26, 91, 2, 80, 69) when uwobject.index == 254 => "CR32", // Ethereal Mokpo
+                // Shared IDs occur on other bodies and temporary opponents. Match placed records only.
+                (26, 112, 0, 102, 57) when uwobject.index == 245 => "CR32",
+                (26, 112, 0, 106, 57) when uwobject.index == 230 => "CR32",
+                (26, 112, 0, 0, 69) when uwobject.index == 224 => "CR32",
+                (26, 112, 0, 100, 57) => "CR32", // Krilner
+                (26, 112, 0, 43 or 52 or 56 or 57, 17) => "CR32", // Ogri, Chirl, Aron and Bishay
+                (26, 112, 0, 7 or 8, 12) => "CR32", // Marcus and Felix
+                (26, 112, 0, 6, 16) => "CR32", // Bishop
+                (26, 112, 0, 128, 3) => "CR32", // Fissif
+                (26, 112, 0, 131 or 140 or 143, 1) => "CR32", // Charles, Patterson and Feridwyn
+                (25, 120, 0, 135, 1) => "CR31", // Julia
+                (25, 120, 0, 149, 1) => "CR31", // Castle guard
+                (25, 120, 0, 0 or 102 or 106, 57) => "CR31", // Level 57 warriors
+                (25, 123, 1, 168, 1) => "CR31", // Syria
+                (25, 123, 1, 47, 1 or 17) => "CR31", // Mors Gotha
+                (21, 122, 0, 142, 1) => "CR25", // LordBritish
+                (21, 122, 0, 50, 17) => "CR25", // LordThibris
+                (21, 105, 1, 31, 52) => "CR25", // LordUmbria
+                (22, 117, 1, 97, 57) when uwobject.index == 229 => "CR26", // Zogith
+                (22, 117, 1, 105, 17) when uwobject.index == 226 => "CR26", // Merzan
+                (14, 85, 0, 24, 50) when uwobject.index == 253 => "CR16", // Molloy
+                (14, 98, 1, 25, 50) when uwobject.index == 251 => "CR16", // Helena
+                (14, 98, 1, 28, 50) when uwobject.index == 254 => "CR16", // Reef
+                (14, 98, 1, 73, 26) when uwobject.index == 251 => "CR16", // Beatrice
+                (14, 85, 0, 26, 50) when uwobject.index == 255 => "CR16", // Trystero
+                (14, 85, 0, 34, 51) when uwobject.index == 238 => "CR16", // Silanus
+                (22, 93, 2, 32, 52) when uwobject.index == 250 => "CR26", // PraecorLoth
+                (22, 117, 1, 88, 41) when uwobject.index == 252 => "CR26", // Elster
+                (22, 117, 1, 81, 65) when uwobject.index == 242 => "CR26", // Prinx
+                (22, 117, 1, 130, 1) => "CR26", // Nystul
+                (22, 115, 0, 139, 1) => "CR26", // Nelson
+                (22, 117, 1, 96, 58) => "CR26", // Zoranthus
+                (23, 119, 2, 45, 17) => "CR27", // Altara
+                (23, 119, 2, 141, 1) => "CR27", // LadyTory
+                (23, 116, 1, 136, 1) => "CR27", // Miranda
+                (23, 118, 0, 98, 57) => "CR27", // Zaria
+                _ => null
+            };
             bool supported = (uwobject.item_id, art.Uw2Palette, uwobject.npc_whoami) switch
             {
                 (121, 0, 133) => playerdat.dungeon_level == 1, // Geoffrey
@@ -48,7 +110,7 @@ namespace Underworld
                 (121, 0, 129, 1) or (121, 0, 0 or 102 or 106, 57) => "green",
                 _ => null
             };
-            if (_RES != GAME_UW2 || !(supported || shared != null) || art.FileID != 24 ||
+            if (_RES != GAME_UW2 || !(namedBody != null || (art.FileID == 24 && (supported || shared != null))) ||
                 uwobject.npc_goal == (byte)npc_goals.npc_goal_petrified ||
                 (mode != "model" && mode != "voxel") || string.IsNullOrEmpty(settings?.modelpath))
             {
@@ -68,13 +130,148 @@ namespace Underworld
                 fighterVisual = script.New().As<Node3D>();
                 sprite.GetParent().AddChild(fighterVisual);
             }
-            string path = System.IO.Path.Combine(settings.modelpath, "uw2", "CR30", shared ?? uwobject.npc_whoami.ToString());
+            if (namedBody is "CR06" or "CR07" or "CR15") shared = "0";
+            if (namedBody == "CR00") shared = art.Uw2Palette.ToString();
+            if (namedBody is "CR01" or "CR02" or "CR04" or "CR12") shared = art.Uw2Palette == 0 ? "0" : "1";
+            // Named variants apply only at their own placements. Older packs retain the shared model.
+            if ((namedBody != "CR04" || art.Uw2Palette == 0) && (namedBody, uwobject.npc_whoami, playerdat.dungeon_level, uwobject.index) is
+                ("CR04", 145, 4, 201) or
+                ("CR06", 16, 16, 250) or ("CR06", 146, 4, 222) or ("CR06", 147, 4, 227) or
+                ("CR07", 3, 14, 253) or ("CR07", 11, 11, 251) or ("CR07", 17, 12, 251) or
+                ("CR12", 53, 17, 248) or ("CR12", 54, 17, 250) or ("CR12", 55, 17, 247) or
+                ("CR15", 153, 34, 255) or ("CR15", 156, 33, 251))
+            {
+                var identity = uwobject.npc_whoami.ToString();
+                var folder = System.IO.Path.Combine(settings.modelpath, "uw2", namedBody, identity);
+                if (System.IO.File.Exists(System.IO.Path.Combine(folder, "colours.lut")) &&
+                    (mode == "model" ? System.IO.File.Exists(System.IO.Path.Combine(folder, "0-smooth.glb")) :
+                        System.IO.File.Exists(System.IO.Path.Combine(folder, "motion.vox")) &&
+                        System.IO.File.Exists(System.IO.Path.Combine(folder, "model-palettes.json"))))
+                    shared = identity;
+            }
+            if (namedBody == "CR31" && playerdat.dungeon_level == 57) shared = "warrior";
+            if (namedBody == "CR32" && uwobject.npc_whoami is 0 or 102 or 106) shared = "ochre";
+            string path = System.IO.Path.Combine(settings.modelpath, "uw2", namedBody ?? "CR30", shared ?? uwobject.npc_whoami.ToString());
+            // Determine true idle before rear combat frames are mapped to idle poses.
+            int dialoguePulse = namedBody == "CR15" && sequence == 0 &&
+                playerdat.dungeon_level == 33 && uwobject.npc_whoami == 159
+                ? uwobject.index switch { 254 => 1, 255 => -1, _ => 0 } : 0;
+            int displayFrame = uwobject.AnimationFrame;
+            // CR00 shows the first five crawl frames outside its frontal attack views.
+            if (namedBody == "CR00" && sequence is >= 3 and <= 6 && facing is not (3 or 4 or 5))
+                sequence = 1;
+            // CR02 only strikes in the three front views. The rear diagonals
+            // repeat the last idle frame. Side and rear views hold guard.
+            if (namedBody == "CR02" && sequence is >= 2 and <= 6)
+            {
+                if (facing is 1 or 7)
+                {
+                    sequence = 0;
+                    displayFrame = System.Math.Min(displayFrame, 4);
+                }
+                else if (facing is 0 or 2 or 6)
+                {
+                    // The final left guard frame uses DOS idle frame 58.
+                    if (facing == 6 && sequence == 2 && displayFrame == 5)
+                    {
+                        sequence = 0;
+                        displayFrame = 0;
+                    }
+                    else sequence = 2;
+                }
+            }
+            // CR01 reuses the first flight frames outside the three frontal DOS views.
+            if (namedBody == "CR01" && sequence is >= 2 and <= 6 && facing is not (3 or 4 or 5))
+                sequence = 0;
+            // CR15 uses idle frames 3,4,5,4 outside the frontal combat sector.
+            if (namedBody == "CR15" && sequence is >= 2 and <= 6 && facing < 5 && displayFrame < 4)
+            {
+                sequence = 0;
+                displayFrame = displayFrame == 3 ? 4 : displayFrame + 3;
+            }
             sprite.Visible = !fighterVisual.Call("show_frame", mode, path, (int)uwobject.index,
-                sequence, (int)uwobject.AnimationFrame, CritterModel.Turn(uwobject),
-                ArtLoader.NPCSpriteScale * 69f).AsBool();
+                sequence, displayFrame, CritterModel.Turn(uwobject),
+                ArtLoader.NPCSpriteScale * (namedBody switch { "CR00" => 52f, "CR02" => 100f, "CR01" => 108f, "CR04" => 62f, "CR22" => 82f, "CR20" => 97f, "CR06" or "CR07" => 70f, "CR33" => 64f, "CR31" => 65f, "CR26" or "CR27" => 72f, _ => 69f }), dialoguePulse).AsBool();
         }
 
         private Node3D voidVisual;
+        private bool dreamActive;
+
+        // Only the four paired dream identities. Check body and level as well as whoami.
+        private void UpdateDream(CritterArt art, int frame)
+        {
+            var mode = uwsettings.instance?.enhancements.crittermodels;
+            bool enabled = _RES == GAME_UW2 && (mode == "model" || mode == "voxel")
+                && uwobject.npc_goal != (byte)npc_goals.npc_goal_petrified
+                && (uwobject.npc_whoami, uwobject.item_id, playerdat.dungeon_level) is
+                    (84, 110, 69) or (82, 113, 68) or (80, 91, 69) or (85, 92, 65);
+            if (enabled != dreamActive)
+            {
+                material.SetShaderParameter("dream", enabled);
+                dreamActive = enabled;
+            }
+            if (!enabled) return;
+            var eyes = DreamEyes(art.FileID, frame);
+            material.SetShaderParameter("dream_eyes", eyes);
+        }
+
+        // Padded sprite coordinates. Leave turns, rear frames and falls without eye lights.
+        private static Vector3 DreamEyes(int body, int frame) => (body, frame) switch
+        {
+            (16, 0) => new Vector3(32, 12, 4),
+            (16, 1) => new Vector3(35, 14, 4),
+            (16, 2) => new Vector3(38, 15, 4),
+            (16, 3) => new Vector3(37, 13, 4),
+            (16, 4) => new Vector3(35, 14, 4),
+            (16, 5) => new Vector3(33, 16, 4),
+            (16, 48) => new Vector3(43, 12, 4),
+            (16, 49) => new Vector3(45, 13, 4),
+            (16, 50) => new Vector3(42, 14, 4),
+            (16, 52) => new Vector3(40, 16, 4),
+            (16, 54) => new Vector3(39, 14, 4),
+            (16, 55) => new Vector3(38, 17, 4),
+            (16, 56) => new Vector3(44, 17, 4),
+            (16, 57) => new Vector3(46, 15, 4),
+            (16, 58) => new Vector3(47, 19, 4),
+            (16, 59) => new Vector3(41, 17, 4),
+            (24, 0) => new Vector3(22, 6, 2),
+            (24, 1) => new Vector3(20, 7, 2),
+            (24, 2) => new Vector3(18, 7, 2),
+            (24, 3) => new Vector3(19, 6, 2),
+            (24, 4) => new Vector3(21, 8, 2),
+            (24, 5) => new Vector3(22, 6, 2),
+            (24, 48) => new Vector3(21, 7, 2),
+            (24, 49) => new Vector3(21, 7, 2),
+            (24, 50) => new Vector3(22, 8, 2),
+            (24, 51) => new Vector3(22, 8, 2),
+            (24, 52) => new Vector3(21, 7, 2),
+            (24, 53) => new Vector3(21, 7, 2),
+            (24, 66) => new Vector3(22, 7, 2),
+            (24, 71) => new Vector3(22, 7, 2),
+            (26, 0) => new Vector3(23, 6, 2),
+            (26, 1) => new Vector3(21, 7, 2),
+            (26, 2) => new Vector3(19, 7, 2),
+            (26, 3) => new Vector3(20, 6, 2),
+            (26, 4) => new Vector3(21, 8, 2),
+            (26, 5) => new Vector3(24, 6, 2),
+            (26, 60) => new Vector3(31, 5, 2),
+            (26, 61) => new Vector3(31, 5, 2),
+            (27, 0) => new Vector3(23, 7, 2),
+            (27, 1) => new Vector3(21, 8, 2),
+            (27, 2) => new Vector3(19, 8, 2),
+            (27, 3) => new Vector3(20, 7, 2),
+            (27, 4) => new Vector3(21, 9, 2),
+            (27, 5) => new Vector3(24, 8, 2),
+            (27, 48) => new Vector3(29, 7, 2),
+            (27, 49) => new Vector3(29, 7, 2),
+            (27, 50) => new Vector3(30, 7, 2),
+            (27, 51) => new Vector3(29, 7, 2),
+            (27, 52) => new Vector3(30, 7, 2),
+            (27, 53) => new Vector3(29, 7, 2),
+            (27, 60) => new Vector3(31, 7, 2),
+            (27, 61) => new Vector3(31, 7, 2),
+            _ => Vector3.Zero
+        };
 
         private void UpdateVoidVisual(CritterArt art, int sequence)
         {
@@ -239,7 +436,7 @@ namespace Underworld
 
                 uwobject.AnimationFrame = (byte)ApplyCritterAnimation(obj: uwobject, animationNo: animationNo, frameNo: frameNo, animname: CritterArt.GetAnimName(0, 0), crit: crit);
             }
-            UpdateFighter(crit, animationNo);
+            UpdateFighter(crit, animationNo, relativeHeading);
             UpdateVoidVisual(crit, animationNo);
             if (ObjectCreator.printlabels)
             {
@@ -322,6 +519,7 @@ namespace Underworld
         {
             //Render nonxfer bits
             var texture = crit.animSprites[spriteNo];
+            UpdateDream(crit, spriteNo);
             FrameSize = new Vector2(
                 ArtLoader.NPCSpriteScale * texture.GetWidth(),
                 ArtLoader.NPCSpriteScale * texture.GetHeight()

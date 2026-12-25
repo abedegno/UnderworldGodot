@@ -26,8 +26,44 @@ global uniform sampler2D simpleshade: source_color,filter_nearest;//shading data
 uniform int objectindex_lowerbytes;
 uniform int objectindex_upperbytes;
 
+// Values are UW2 palette indices. The world passes resolve colour after this shader.
+uniform bool dream = false;
+uniform vec3 dream_eyes = vec3(0.0); // centre in texels, half spacing (zero hides eyes)
+
+bool covered(vec2 uv) {
+    if (any(lessThan(uv,vec2(0.0))) || any(greaterThanEqual(uv,vec2(1.0)))) return false;
+    float index = texture(texture_albedo,uv).r;
+    return texture(smoothpalette,vec2(index,0.0)).a > 0.5;
+}
+
+float dream_colour(vec2 uv, bool solid) {
+    vec2 size = vec2(textureSize(texture_albedo,0));
+    vec2 p = floor(uv*size);
+    vec2 d = p-dream_eyes.xy;
+    float clock = TIME*2.6 + float(objectindex_lowerbytes);
+    if (solid) {
+        if (dream_eyes.z>0.0) {
+            vec2 eye = vec2(abs(d.x)-dream_eyes.z,d.y);
+            if (dot(eye,eye)<0.3) return 74.0;
+            if (dot(eye,eye)<1.1 && (dream_eyes.z>2.0 || eye.y==0.0)) return 79.0;
+        }
+        return -1.0;
+    }
+    vec2 step_uv = 1.0/size;
+    if (covered(uv+vec2(step_uv.x,0.0)) || covered(uv-vec2(step_uv.x,0.0)) ||
+        covered(uv+vec2(0.0,step_uv.y)) || covered(uv-vec2(0.0,step_uv.y))) {
+        return 78.0 + round(sin(clock+p.y*0.15));
+    }
+    return -1.0;
+}
+
 void vertex() {
 	UV=UV*uv1_scale.xy+uv1_offset.xy;
+    if (dream && CAMERA_VISIBLE_LAYERS != 8u) {
+        vec2 expand = 1.0 + 4.0/vec2(textureSize(texture_albedo,0));
+        VERTEX.xy *= expand;
+        UV = (UV-0.5)*expand+0.5;
+    }
 
 	//https://ask.godotengine.org/152606/how-to-do-i-make-a-shader-a-billboard-face-the-player
 	mat4 modified_model_view = VIEW_MATRIX * mat4(
@@ -60,6 +96,16 @@ void fragment() {
 		vec4 rgba = texture(texture_albedo, UV);
 		vec4 alphacolour = texture(smoothpalette, vec2(rgba.r, 0));
 		float maptouse = dist/cutoffdistance;
+        if (dream && (camera_layers==2u || camera_layers==6u)) {
+            float index = dream_colour(UV,covered(UV));
+            if (index>=0.0) {
+                rgba=vec4(index/255.0,0.0,0.0,1.0);
+                alphacolour.a=1.0;
+                maptouse *= 0.28;
+            } else if (any(lessThan(UV,vec2(0.0))) || any(greaterThanEqual(UV,vec2(1.0)))) {
+                discard;
+            }
+        }
 
 		switch(camera_layers)
 		{
