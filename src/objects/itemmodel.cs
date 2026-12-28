@@ -6,13 +6,13 @@ using Godot;
 namespace Underworld
 {
     /// <summary>
-    /// enhancements.itemmodels (docs/enhancements.md): UW1 floor objects drawn as 3D models instead of
+    /// enhancements.itemmodels (docs/enhancements.md): UW1 and UW2 floor objects drawn as 3D models instead of
     /// sprites. Drawing only. A model is made for one icon of OBJECTS.GR, so it is found by the icon
     /// number ObjectCreator.CreateSprite is given, which is not always the item id (a runestone draws
     /// icon 224, runestone.cs). It lies still, as the object fell, turned by the object's heading,
     /// where the sprite turns to face the viewer.
     ///
-    /// Files, in the folder named by the modelpath setting:
+    /// Files under modelpath (replace uw1 with uw2 for the sequel):
     /// - uw1/OBJnnn.glb, for "model": a static mesh whose texture's red channel holds each pixel's main
     ///   palette index, as the icons' pixels do.
     /// - uw1/OBJnnn.vox, for "voxel", and for "model" when there is no GLB: the voxel file of
@@ -30,7 +30,6 @@ namespace Underworld
         {
             get
             {
-                if (UWClass._RES == UWClass.GAME_UW2) { return null; }    // models are made for UW1 only so far
                 var m = uwsettings.instance?.enhancements.itemmodels;
                 return (m == "model" || m == "voxel") && !string.IsNullOrEmpty(uwsettings.instance.modelpath) ? m : null;
             }
@@ -40,11 +39,13 @@ namespace Underworld
         ArrayMesh voxMesh;
 
         /// <summary>The model for this icon in the current mode, or null if there is none.</summary>
-        public static ItemModel Get(int icon)
+        public static ItemModel Get(int icon) => Get(icon, "");
+
+        static ItemModel Get(int icon, string suffix)
         {
             var mode = Mode;
             if (mode == null) { return null; }
-            var stem = Path.Combine(uwsettings.instance.modelpath, "uw1", "OBJ" + icon.ToString("x3"));
+            var stem = Path.Combine(uwsettings.instance.modelpath, UWClass._RES == UWClass.GAME_UW2 ? "uw2" : "uw1", "OBJ" + icon.ToString("x3") + suffix);
             var path = mode == "model" && File.Exists(stem + ".glb") ? stem + ".glb" : stem + ".vox";
             if (cache.TryGetValue(path, out var found)) { return found; }
             ItemModel loaded = null;
@@ -131,6 +132,39 @@ namespace Underworld
                 }
             }
             return root;
+        }
+
+        // Only play on a live closed-to-open change. Loaded open coffers use their still mesh.
+        public static void AnimateCoffer(uwObject obj)
+        {
+            if (UWClass._RES != UWClass.GAME_UW2 || obj.item_id != 139) return;
+            var still = obj.instance?.uwnode?.GetNodeOrNull<Node3D>("model");
+            if (still == null || !still.IsInsideTree()) return;
+            var body = Get(138, "-body");
+            var lid = Get(138, "-lid");
+            var open = Get(139);
+            if (body == null || lid == null || open == null ||
+                (body.voxMesh == null) != (lid.voxMesh == null) ||
+                (body.voxMesh == null) != (open.voxMesh == null)) return;
+
+            var assembly = body.Create(still.GetParent<Node3D>(), obj);
+            assembly.Name = "CofferOpening";
+            // Snap the voxel hinge to half-cell coordinates so the folded lid clears the rear wall.
+            var hinge = new Node3D { Name = "Hinge", Position = body.voxMesh == null
+                ? new Vector3(0, .164f, -.084f) : new Vector3(0, .1675f, -.0875f) };
+            assembly.AddChild(hinge);
+            var leaf = lid.Create(hinge, obj);
+            leaf.Transform = new Transform3D(Basis.Identity, -hinge.Position);
+            still.Hide();
+            // A scalar angle takes the long way over the top rather than interpolating through the box.
+            var tween = assembly.CreateTween();
+            tween.TweenProperty(hinge, "rotation:x", -1.5f * Mathf.Pi, 0.84)
+                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+            tween.TweenCallback(Callable.From(() =>
+            {
+                still.Show();
+                assembly.QueueFree();
+            }));
         }
 
         static void SetLayers(VisualInstance3D v) => v.Layers = main.LayerGeo | main.LayerObjectInfo | main.LayerXFER;

@@ -65,6 +65,7 @@ namespace Underworld
                         {
                             containerObj.item_id |= 0x1;// set it to an opened version.
                             RedrawFull(containerObj);
+                            ItemModel.AnimateCoffer(containerObj);
                         }
                     }
                     int nextobj = containerObj.link;

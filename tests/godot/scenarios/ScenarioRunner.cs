@@ -340,6 +340,8 @@ public partial class ScenarioRunner : Node
         (() => new NamedNpcModels("Patterson", 140, 112, 0, 1, "CR32"), false),
         (() => new JuliaModels(), false),
         (() => new LobarModels(), false),
+        (() => new LanternModels(), false),
+        (() => new ChestModels(), false),
         (() => new ItemModels(), true),
         (() => new ItemModelsLife(), true),
         (() => new SettingsEnhancements(), true),
